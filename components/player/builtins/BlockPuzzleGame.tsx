@@ -6,7 +6,7 @@ type Board = Cell[][];
 type Shape = { id: string; name: string; cells: [number, number][]; color: number };
 type MissionType = 'lines' | 'score' | 'combos' | 'multi';
 type Mode = 'campaign' | 'classic' | 'zen' | 'daily';
-type ThemeName = 'ocean' | 'forest' | 'sunset' | 'lavender';
+type ThemeName = 'ocean' | 'forest' | 'sunset' | 'lavender' | 'midnight' | 'candy' | 'ember';
 
 const SIZE = 8;
 const STORAGE_KEY = 'decix_block_haven_v1';
@@ -32,8 +32,12 @@ const THEMES: Record<ThemeName, { label: string; board: string; empty: string; c
   ocean: { label: 'Oceano', board: '#101d31', empty: '#1a2a40', colors: ['#46c7df', '#3d91dc', '#6f8cf2', '#42c7a5', '#f2bd62'], accent: '#67e8f9' },
   forest: { label: 'Floresta', board: '#17291f', empty: '#243b2d', colors: ['#91c788', '#56b68a', '#d1c36a', '#76b9a4', '#dba66a'], accent: '#a7f3d0' },
   sunset: { label: 'Pôr do sol', board: '#30202c', empty: '#452b3a', colors: ['#ff9b71', '#f26d85', '#e9a3c7', '#e6bd72', '#a98be8'], accent: '#fdbaaa' },
-  lavender: { label: 'Lavanda', board: '#25233a', empty: '#35324e', colors: ['#b4a4f5', '#8d9df4', '#e0a6d7', '#8ccad4', '#e8c28a'], accent: '#c4b5fd' }
+  lavender: { label: 'Lavanda', board: '#25233a', empty: '#35324e', colors: ['#b4a4f5', '#8d9df4', '#e0a6d7', '#8ccad4', '#e8c28a'], accent: '#c4b5fd' },
+  midnight: { label: 'Meia-noite', board: '#101522', empty: '#202a3c', colors: ['#70a5ff', '#8b7cf6', '#5dd6c0', '#c18cf5', '#f3c969'], accent: '#93c5fd' },
+  candy: { label: 'Doce', board: '#302238', empty: '#49304f', colors: ['#ff91c8', '#9e9bff', '#7fe1e8', '#ffb17d', '#c6ed91'], accent: '#f9a8d4' },
+  ember: { label: 'Brasa', board: '#2c1e1b', empty: '#49302a', colors: ['#ff9868', '#f16b54', '#e8b75d', '#c87b52', '#f4d18b'], accent: '#fdba74' }
 };
+const THEME_COSTS: Partial<Record<ThemeName, number>> = { midnight: 120, candy: 150, ember: 180 };
 
 const WORLDS = [
   { name: 'Primeiros encaixes', subtitle: 'Aprenda a pensar espaço', icon: '✦' },
@@ -104,6 +108,16 @@ function makeBatch(board: Board): Shape[] {
   }
   return batch;
 }
+function rotateShape(shape: Shape): Shape {
+  const rotated = shape.cells.map(([r, c]) => [c, -r] as [number, number]);
+  const minR = Math.min(...rotated.map(([r]) => r));
+  const minC = Math.min(...rotated.map(([, c]) => c));
+  return { ...shape, cells: rotated.map(([r, c]) => [r - minR, c - minC] as [number, number]) };
+}
+function findFit(board: Board, shape: Shape): [number, number] | null {
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (fits(board, shape, r, c)) return [r, c];
+  return null;
+}
 function clearCompleted(board: Board): { board: Board; rows: number; cols: number } {
   const fullRows = board.map((row, i) => row.every(Boolean) ? i : -1).filter((i) => i >= 0);
   const fullCols = Array.from({ length: SIZE }, (_, c) => c).filter((c) => board.every((row) => row[c] !== 0));
@@ -143,6 +157,8 @@ export const BlockPuzzleGame: React.FC = () => {
   const [mode, setMode] = useState<Mode>('campaign');
   const [screen, setScreen] = useState<'home' | 'game' | 'levels' | 'stats' | 'themes'>('home');
   const [theme, setTheme] = useState<ThemeName>(saved.theme || 'ocean');
+  const [coins, setCoins] = useState(Number(saved.coins || 0));
+  const [unlockedThemes, setUnlockedThemes] = useState<ThemeName[]>(saved.unlockedThemes || ['ocean', 'forest', 'sunset', 'lavender']);
   const [soundOn, setSoundOn] = useState(saved.soundOn ?? false);
   const [unlocked, setUnlocked] = useState(Math.max(1, Number(saved.unlocked || 1)));
   const [levelNumber, setLevelNumber] = useState(1);
@@ -171,10 +187,10 @@ export const BlockPuzzleGame: React.FC = () => {
   const persist = useCallback((patch: Record<string, unknown> = {}) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        ...readSave(), theme, soundOn, unlocked, best, gamesPlayed, totalLines, totalCombos, ...patch
+        ...readSave(), theme, soundOn, unlocked, best, gamesPlayed, totalLines, totalCombos, coins, unlockedThemes, ...patch
       }));
     } catch { /* armazenamento local pode estar indisponível */ }
-  }, [theme, soundOn, unlocked, best, gamesPlayed, totalLines, totalCombos]);
+  }, [theme, soundOn, unlocked, best, gamesPlayed, totalLines, totalCombos, coins, unlockedThemes]);
 
   useEffect(() => { persist(); }, [persist]);
 
@@ -266,6 +282,8 @@ export const BlockPuzzleGame: React.FC = () => {
     const nextLines = lines + clearedCount;
     const nextTotalCombos = totalCombos + (clearedCount > 0 ? 1 : 0);
     const nextMulti = multiBefore + (clearedCount >= 2 ? 1 : 0);
+    const earnedCoins = clearedCount * 3 + (clearedCount >= 2 ? 5 : 0);
+    if (earnedCoins > 0) setCoins((v) => v + earnedCoins);
     playFeedback(soundOn, clearedCount > 0);
     const remaining = pieces.filter((_, i) => i !== pieceIndex);
     setBoard(cleared.board);
@@ -278,7 +296,7 @@ export const BlockPuzzleGame: React.FC = () => {
     setSelected(null);
     setHoverCell(null);
     setNotice('');
-    setLastClear(clearedCount ? `+${clearedCount} ${clearedCount === 1 ? 'linha' : 'linhas'} · +${earned} pontos` : `+${earned} pontos`);
+    setLastClear(clearedCount ? `+${clearedCount} ${clearedCount === 1 ? 'linha' : 'linhas'} · +${earned} pontos${earnedCoins ? ` · +${earnedCoins} moedas` : ''}` : `+${earned} pontos`);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readSave(), levelMultiProgress: nextMulti }));
     } catch { /* noop */ }
@@ -286,6 +304,7 @@ export const BlockPuzzleGame: React.FC = () => {
 
     if (missionProgress(nextScore, nextLines, nextCombo, nextMulti)) {
       setLevelComplete(true);
+      setCoins((v) => v + (mode === 'daily' ? 20 : 25));
       if (mode === 'campaign') setUnlocked((v) => Math.max(v, Math.min(100, levelNumber + 1)));
       saveActiveGame({ mode, levelNumber, board: cleared.board, pieces: remaining, score: nextScore, lines: nextLines, combo: nextCombo, placedBlocks: placedBlocks + shape.cells.length, gameOver: false, levelComplete: true });
       return;
@@ -323,6 +342,29 @@ export const BlockPuzzleGame: React.FC = () => {
     setNotice('Última jogada desfeita.');
   };
 
+  const rotateSelected = () => {
+    if (selected === null || !pieces[selected]) return;
+    setPieces((current) => current.map((piece, index) => index === selected ? rotateShape(piece) : piece));
+    setNotice('Peça girada. Encontre o melhor encaixe.');
+    setHoverCell(null);
+  };
+  const showHint = () => {
+    const index = selected !== null && pieces[selected] ? selected : pieces.findIndex((piece) => findFit(board, piece) !== null);
+    if (index < 0) { setNotice('Nenhuma peça disponível tem encaixe neste tabuleiro.'); return; }
+    const position = findFit(board, pieces[index]);
+    if (!position) { setNotice('Esta peça não tem encaixe possível. Escolha outra.'); return; }
+    setSelected(index);
+    setHoverCell(position);
+    setNotice('Uma posição válida está destacada. Toque nela para encaixar.');
+  };
+  const buyTheme = (key: ThemeName) => {
+    if (unlockedThemes.includes(key)) { setTheme(key); return; }
+    const cost = THEME_COSTS[key] || 0;
+    if (coins < cost) return;
+    setCoins((v) => v - cost);
+    setUnlockedThemes((current) => [...current, key]);
+    setTheme(key);
+  };
   const restart = () => startGame(mode, levelNumber);
   const nextLevel = () => {
     if (mode !== 'campaign' || levelNumber >= 100) { setScreen('home'); return; }
@@ -365,10 +407,11 @@ export const BlockPuzzleGame: React.FC = () => {
           <div className="flex items-center gap-2 text-cyan-200 text-xs font-bold uppercase tracking-[0.22em]"><Sparkles className="w-4 h-4" /> DECIX ORIGINAL</div>
           <h2 className="mt-3 text-3xl sm:text-4xl font-black tracking-tight">BLOCK <span className="text-cyan-300">HAVEN</span></h2>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-300">Encaixe com calma. Pense à frente. Encontre seu próprio ritmo.</p>
-          <div className="mt-6 grid grid-cols-3 gap-2">
+          <div className="mt-6 grid grid-cols-4 gap-2">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3"><div className="text-[10px] uppercase text-slate-400">Recorde</div><div className="mt-1 text-xl font-black">{best.toLocaleString('pt-BR')}</div></div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3"><div className="text-[10px] uppercase text-slate-400">Partidas</div><div className="mt-1 text-xl font-black">{gamesPlayed}</div></div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3"><div className="text-[10px] uppercase text-slate-400">Fases</div><div className="mt-1 text-xl font-black">{unlocked}/100</div></div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-3"><div className="text-[10px] uppercase text-slate-400">Moedas</div><div className="mt-1 text-xl font-black text-amber-200">{coins}</div></div>
           </div>
           <button onClick={() => startGame('campaign', Math.min(unlocked, 100))} className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-cyan-300 px-5 py-4 font-black text-slate-950 shadow-lg shadow-cyan-950/40 transition hover:bg-cyan-200"><Play className="w-5 h-5 fill-current" /> {unlocked > 1 ? 'CONTINUAR AVENTURA' : 'COMEÇAR AVENTURA'}</button>
           <div className="mt-3 grid grid-cols-3 gap-2">
@@ -418,7 +461,7 @@ export const BlockPuzzleGame: React.FC = () => {
           const t = THEMES[key];
           return <button key={key} onClick={() => setTheme(key)} className={`rounded-2xl border p-3 text-left ${theme === key ? 'border-cyan-300 ring-2 ring-cyan-300/20' : 'border-slate-700'}`}>
             <div className="grid grid-cols-4 gap-1 rounded-xl p-2" style={{ background: t.board }}>{t.colors.slice(0, 4).map((color, i) => <span key={i} className="aspect-square rounded-md" style={{ background: color }}/>)}</div>
-            <div className="mt-2 flex items-center justify-between text-sm font-bold">{t.label}{theme === key && <CheckCircle2 className="h-4 w-4 text-cyan-300"/>}</div>
+            <div className="mt-2 flex items-center justify-between text-sm font-bold">{t.label}{owned && theme === key ? <CheckCircle2 className="h-4 w-4 text-cyan-300"/> : !owned ? <span className="text-[10px] text-amber-200">{cost} moedas</span> : null}</div>
           </button>;
         })}
       </div>
@@ -467,7 +510,7 @@ export const BlockPuzzleGame: React.FC = () => {
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <button onClick={undo} disabled={!history.length || levelComplete} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-xs font-bold text-slate-300 disabled:opacity-30"><Undo2 className="h-4 w-4"/> Desfazer</button>
-        <button onClick={restart} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-xs font-bold text-slate-300"><RotateCcw className="h-4 w-4"/> Reiniciar</button>
+        <button onClick={rotateSelected} disabled={selected === null} className="flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2 py-3 text-[10px] font-bold text-slate-300 disabled:opacity-30">↻ Girar</button>\n        <button onClick={showHint} className="flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2 py-3 text-[10px] font-bold text-slate-300"><Sparkles className="h-3.5 w-3.5"/> Dica</button>\n        <button onClick={restart} className="flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2 py-3 text-[10px] font-bold text-slate-300"><RotateCcw className="h-3.5 w-3.5"/> Reiniciar</button>
       </div>
 
       {(gameOver || levelComplete) && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"><div className="w-full max-w-sm rounded-3xl border border-cyan-300/20 bg-[#101d31] p-6 text-center shadow-2xl">
