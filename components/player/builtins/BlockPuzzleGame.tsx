@@ -5,7 +5,7 @@ type Cell = number;
 type Board = Cell[][];
 type Shape = { id: string; name: string; cells: [number, number][]; color: number };
 type MissionType = 'lines' | 'score' | 'combos' | 'multi';
-type Mode = 'campaign' | 'classic' | 'zen';
+type Mode = 'campaign' | 'classic' | 'zen' | 'daily';
 type ThemeName = 'ocean' | 'forest' | 'sunset' | 'lavender';
 
 const SIZE = 8;
@@ -61,6 +61,24 @@ function getLevel(n: number): Level {
     multi: `Elimine duas ou mais linhas de uma vez ${target} vez(es).`
   };
   return { number: n, world, mission, target, title: labels[mission], description: descriptions[mission] };
+}
+
+function getDailyLevel(): Level {
+  const now = new Date();
+  const day = Math.floor((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(now.getFullYear(), 0, 0)) / 86400000);
+  const mission = (['lines', 'score', 'combos', 'multi'] as MissionType[])[day % 4];
+  const target = mission === 'lines' ? 5 + (day % 4)
+    : mission === 'score' ? 1200 + (day % 6) * 250
+    : mission === 'combos' ? 2 + (day % 3)
+    : 1 + (day % 2);
+  const labels: Record<MissionType, string> = { lines: 'Limpe linhas', score: 'Alcance a pontuação', combos: 'Faça combos', multi: 'Eliminações múltiplas' };
+  const descriptions: Record<MissionType, string> = {
+    lines: `Complete ${target} linhas ou colunas no desafio de hoje.`,
+    score: `Some ${target.toLocaleString('pt-BR')} pontos no desafio de hoje.`,
+    combos: `Faça ${target} eliminações em sequência no desafio de hoje.`,
+    multi: `Elimine duas ou mais linhas de uma vez ${target} vez(es).`
+  };
+  return { number: day, world: 0, mission, target, title: labels[mission], description: descriptions[mission] };
 }
 
 function emptyBoard(): Board { return Array.from({ length: SIZE }, () => Array(SIZE).fill(0)); }
@@ -147,7 +165,7 @@ export const BlockPuzzleGame: React.FC = () => {
   const [notice, setNotice] = useState('');
 
   const palette = THEMES[theme];
-  const level = getLevel(levelNumber);
+  const level = mode === 'daily' ? getDailyLevel() : getLevel(levelNumber);
 
   const persist = useCallback((patch: Record<string, unknown> = {}) => {
     try {
@@ -181,7 +199,7 @@ export const BlockPuzzleGame: React.FC = () => {
     setLevelComplete(false);
     setLastClear('');
     setNotice('');
-    if (nextMode === 'campaign') {
+    if (nextMode === 'campaign' || nextMode === 'daily') {
       try {
         const current = readSave();
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...current, levelComboStart: totalCombos, levelMultiProgress: 0 }));
@@ -192,7 +210,7 @@ export const BlockPuzzleGame: React.FC = () => {
   };
 
   const missionProgress = (nextScore: number, nextLines: number, nextComboTotal: number, multiProgress: number) => {
-    if (mode !== 'campaign') return false;
+    if (mode !== 'campaign' && mode !== 'daily') return false;
     if (level.mission === 'lines') return nextLines >= level.target;
     if (level.mission === 'score') return nextScore >= level.target;
     if (level.mission === 'combos') return nextComboTotal - Number(readSave().levelComboStart || 0) >= level.target;
@@ -239,7 +257,7 @@ export const BlockPuzzleGame: React.FC = () => {
 
     if (missionProgress(nextScore, nextLines, nextTotalCombos, nextMulti)) {
       setLevelComplete(true);
-      setUnlocked((v) => Math.max(v, Math.min(100, levelNumber + 1)));
+      if (mode === 'campaign') setUnlocked((v) => Math.max(v, Math.min(100, levelNumber + 1)));
       return;
     }
     if (remaining.length === 0) {
@@ -272,7 +290,7 @@ export const BlockPuzzleGame: React.FC = () => {
 
   const restart = () => startGame(mode, levelNumber);
   const nextLevel = () => {
-    if (levelNumber >= 100) { setScreen('home'); return; }
+    if (mode !== 'campaign' || levelNumber >= 100) { setScreen('home'); return; }
     startGame('campaign', levelNumber + 1);
   };
 
@@ -318,9 +336,10 @@ export const BlockPuzzleGame: React.FC = () => {
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3"><div className="text-[10px] uppercase text-slate-400">Fases</div><div className="mt-1 text-xl font-black">{unlocked}/100</div></div>
           </div>
           <button onClick={() => startGame('campaign', Math.min(unlocked, 100))} className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-cyan-300 px-5 py-4 font-black text-slate-950 shadow-lg shadow-cyan-950/40 transition hover:bg-cyan-200"><Play className="w-5 h-5 fill-current" /> {unlocked > 1 ? 'CONTINUAR AVENTURA' : 'COMEÇAR AVENTURA'}</button>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button onClick={() => startGame('classic')} className="rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-sm font-bold hover:bg-white/10">Clássico infinito</button>
-            <button onClick={() => startGame('zen')} className="rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-sm font-bold hover:bg-white/10">Modo relaxamento</button>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <button onClick={() => startGame('classic')} className="rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-xs font-bold hover:bg-white/10">Clássico infinito</button>
+            <button onClick={() => startGame('daily')} className="rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3 py-3 text-xs font-bold text-cyan-100 hover:bg-cyan-300/20">Desafio diário</button>
+            <button onClick={() => startGame('zen')} className="rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-xs font-bold hover:bg-white/10">Modo relaxamento</button>
           </div>
         </div>
       </div>
@@ -385,7 +404,7 @@ export const BlockPuzzleGame: React.FC = () => {
     <div className="mx-auto w-full max-w-xl px-1 py-2 text-slate-100 sm:px-3">
       <div className="mb-3 flex items-center justify-between gap-2">
         <button onClick={() => setScreen('home')} className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300"><ChevronLeft className="h-4 w-4"/> Sair</button>
-        <div className="text-center"><div className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-300">{mode === 'campaign' ? `FASE ${levelNumber} · ${WORLDS[level.world].name}` : mode === 'zen' ? 'MODO RELAXAMENTO' : 'MODO CLÁSSICO'}</div><div className="text-xs text-slate-500">{mode === 'campaign' ? level.title : 'Sem limite de tempo'}</div></div>
+        <div className="text-center"><div className="text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-300">{mode === 'campaign' ? `FASE ${levelNumber} · ${WORLDS[level.world].name}` : mode === 'daily' ? 'DESAFIO DIÁRIO' : mode === 'zen' ? 'MODO RELAXAMENTO' : 'MODO CLÁSSICO'}</div><div className="text-xs text-slate-500">{mode === 'campaign' ? level.title : 'Sem limite de tempo'}</div></div>
         <button onClick={() => setSoundOn(!soundOn)} className="rounded-xl border border-slate-700 bg-slate-900 p-2 text-slate-300" aria-label="Alternar som">{soundOn ? <Volume2 className="h-4 w-4"/> : <VolumeX className="h-4 w-4"/>}</button>
       </div>
 
@@ -395,7 +414,7 @@ export const BlockPuzzleGame: React.FC = () => {
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-2 text-center"><div className="text-[9px] uppercase tracking-wider text-slate-500">Combo</div><div className="text-lg font-black tabular-nums text-cyan-300">×{combo}</div></div>
       </div>
 
-      {mode === 'campaign' && <div className="mb-3 rounded-xl border border-cyan-300/15 bg-cyan-300/5 p-3"><div className="flex items-center justify-between gap-2"><div className="text-xs font-bold text-cyan-100">{level.description}</div><div className="whitespace-nowrap text-xs font-black text-cyan-200">{missionLabel(progress)}</div></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: `${Math.min(100, progress / level.target * 100)}%` }}/></div></div>}
+      {(mode === 'campaign' || mode === 'daily') && <div className="mb-3 rounded-xl border border-cyan-300/15 bg-cyan-300/5 p-3"><div className="flex items-center justify-between gap-2"><div className="text-xs font-bold text-cyan-100">{level.description}</div><div className="whitespace-nowrap text-xs font-black text-cyan-200">{missionLabel(progress)}</div></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: `${Math.min(100, progress / level.target * 100)}%` }}/></div></div>}
 
       <div className="rounded-[22px] border border-slate-700/80 p-2.5 shadow-2xl" style={{ background: palette.board }}>
         <div className="grid grid-cols-8 gap-[4px] sm:gap-[5px]">
@@ -420,7 +439,7 @@ export const BlockPuzzleGame: React.FC = () => {
         <h3 className="mt-4 text-2xl font-black">{levelComplete ? 'Desafio concluído!' : 'Fim de jogo'}</h3>
         <p className="mt-2 text-sm leading-relaxed text-slate-400">{levelComplete ? `Você dominou a fase ${levelNumber}. Sua próxima conquista está esperando.` : 'O tabuleiro ficou sem encaixes disponíveis. Sua partida foi salva nas estatísticas.'}</p>
         <div className="mt-4 rounded-2xl bg-slate-950/60 p-4"><div className="text-[10px] uppercase text-slate-500">Pontuação final</div><div className="text-3xl font-black text-cyan-200">{score.toLocaleString('pt-BR')}</div><div className="mt-1 text-xs text-slate-500">{lines} linhas eliminadas · {placedBlocks} blocos colocados</div></div>
-        {levelComplete ? <button onClick={nextLevel} className="mt-4 w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-slate-950">{levelNumber === 100 ? 'Concluir jornada' : 'Próxima fase'}</button> : <button onClick={restart} className="mt-4 w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-slate-950">Tentar novamente</button>}
+        {levelComplete ? <button onClick={nextLevel} className="mt-4 w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-slate-950">{mode === 'daily' ? 'Concluir desafio' : levelNumber === 100 ? 'Concluir jornada' : 'Próxima fase'}</button> : <button onClick={restart} className="mt-4 w-full rounded-xl bg-cyan-300 px-4 py-3 font-black text-slate-950">Tentar novamente</button>}
         <button onClick={() => setScreen('home')} className="mt-2 w-full rounded-xl border border-slate-700 px-4 py-3 text-sm font-bold text-slate-300">Voltar ao menu</button>
       </div></div>}
     </div>
