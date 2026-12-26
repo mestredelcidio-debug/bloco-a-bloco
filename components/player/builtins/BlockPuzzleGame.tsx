@@ -163,6 +163,7 @@ export const BlockPuzzleGame: React.FC = () => {
   const [levelComplete, setLevelComplete] = useState(false);
   const [lastClear, setLastClear] = useState('');
   const [notice, setNotice] = useState('');
+  const [resumeAvailable, setResumeAvailable] = useState(Boolean(saved.activeGame));
 
   const palette = THEMES[theme];
   const level = mode === 'daily' ? getDailyLevel() : getLevel(levelNumber);
@@ -177,6 +178,32 @@ export const BlockPuzzleGame: React.FC = () => {
 
   useEffect(() => { persist(); }, [persist]);
 
+  const saveActiveGame = (activeGame: Record<string, unknown>) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readSave(), activeGame }));
+      setResumeAvailable(true);
+    } catch { /* a partida continua jogável mesmo sem armazenamento */ }
+  };
+
+  const resumeGame = () => {
+    const active = readSave().activeGame;
+    if (!active || !Array.isArray(active.board) || !Array.isArray(active.pieces)) return;
+    setMode(active.mode || 'campaign');
+    setLevelNumber(Number(active.levelNumber || 1));
+    setBoard(active.board);
+    setPieces(active.pieces);
+    setScore(Number(active.score || 0));
+    setLines(Number(active.lines || 0));
+    setCombo(Number(active.combo || 0));
+    setPlacedBlocks(Number(active.placedBlocks || 0));
+    setGameOver(Boolean(active.gameOver));
+    setLevelComplete(Boolean(active.levelComplete));
+    setSelected(null);
+    setHoverCell(null);
+    setHistory([]);
+    setScreen('game');
+  };
+
   const progress = level.mission === 'lines' ? lines
     : level.mission === 'score' ? score
     : level.mission === 'combos' ? totalCombos - Number(readSave().levelComboStart || 0)
@@ -187,7 +214,8 @@ export const BlockPuzzleGame: React.FC = () => {
     setMode(nextMode);
     setLevelNumber(nextLevel);
     setBoard(fresh);
-    setPieces(makeBatch(fresh));
+    const firstBatch = makeBatch(fresh);
+    setPieces(firstBatch);
     setSelected(null);
     setHoverCell(null);
     setScore(0);
@@ -199,6 +227,7 @@ export const BlockPuzzleGame: React.FC = () => {
     setLevelComplete(false);
     setLastClear('');
     setNotice('');
+    saveActiveGame({ mode: nextMode, levelNumber: nextLevel, board: fresh, pieces: firstBatch, score: 0, lines: 0, combo: 0, placedBlocks: 0, gameOver: false, levelComplete: false });
     if (nextMode === 'campaign' || nextMode === 'daily') {
       try {
         const current = readSave();
@@ -258,15 +287,20 @@ export const BlockPuzzleGame: React.FC = () => {
     if (missionProgress(nextScore, nextLines, nextTotalCombos, nextMulti)) {
       setLevelComplete(true);
       if (mode === 'campaign') setUnlocked((v) => Math.max(v, Math.min(100, levelNumber + 1)));
+      saveActiveGame({ mode, levelNumber, board: cleared.board, pieces: remaining, score: nextScore, lines: nextLines, combo: nextCombo, placedBlocks: placedBlocks + shape.cells.length, gameOver: false, levelComplete: true });
       return;
     }
     if (remaining.length === 0) {
       const nextBatch = makeBatch(cleared.board);
+      const isOver = !nextBatch.some((p) => hasAnyFit(cleared.board, p));
       setPieces(nextBatch);
-      if (!nextBatch.some((p) => hasAnyFit(cleared.board, p))) setGameOver(true);
+      if (isOver) setGameOver(true);
+      saveActiveGame({ mode, levelNumber, board: cleared.board, pieces: nextBatch, score: nextScore, lines: nextLines, combo: nextCombo, placedBlocks: placedBlocks + shape.cells.length, gameOver: isOver, levelComplete: false });
     } else {
+      const isOver = !remaining.some((p) => hasAnyFit(cleared.board, p));
       setPieces(remaining);
-      if (!remaining.some((p) => hasAnyFit(cleared.board, p))) setGameOver(true);
+      if (isOver) setGameOver(true);
+      saveActiveGame({ mode, levelNumber, board: cleared.board, pieces: remaining, score: nextScore, lines: nextLines, combo: nextCombo, placedBlocks: placedBlocks + shape.cells.length, gameOver: isOver, levelComplete: false });
     }
   };
 
@@ -283,6 +317,7 @@ export const BlockPuzzleGame: React.FC = () => {
     setTotalCombos(previous.totalCombos);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readSave(), levelMultiProgress: previous.multiProgress })); } catch { /* noop */ }
     setHistory((h) => h.slice(0, -1));
+    saveActiveGame({ mode, levelNumber, board: previous.board, pieces: previous.pieces, score: previous.score, lines: previous.lines, combo: previous.combo, placedBlocks: previous.placedBlocks, gameOver: false, levelComplete: false });
     setGameOver(false);
     setLevelComplete(false);
     setNotice('Última jogada desfeita.');
@@ -343,6 +378,7 @@ export const BlockPuzzleGame: React.FC = () => {
           </div>
         </div>
       </div>
+      {resumeAvailable && <button onClick={resumeGame} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-cyan-300/40 bg-cyan-300/10 px-4 py-3 text-sm font-bold text-cyan-100 hover:bg-cyan-300/20"><Play className="h-4 w-4"/> Continuar última partida</button>}
       <div className="mt-3 grid grid-cols-3 gap-2">
         <button onClick={() => setScreen('levels')} className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3 text-left hover:border-cyan-400/50"><Target className="mb-2 h-5 w-5 text-cyan-300"/><div className="text-xs font-bold">100 fases</div><div className="text-[10px] text-slate-500">Explorar mapa</div></button>
         <button onClick={() => setScreen('themes')} className="rounded-2xl border border-slate-700 bg-slate-900/80 p-3 text-left hover:border-cyan-400/50"><Palette className="mb-2 h-5 w-5 text-violet-300"/><div className="text-xs font-bold">Aparência</div><div className="text-[10px] text-slate-500">Seu estilo</div></button>
