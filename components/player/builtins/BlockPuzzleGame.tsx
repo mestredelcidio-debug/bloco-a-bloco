@@ -86,8 +86,8 @@ function getDailyLevel(): Level {
 }
 
 function emptyBoard(): Board { return Array.from({ length: SIZE }, () => Array(SIZE).fill(0)); }
-function randomShape(): Shape {
-  const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+function randomShape(pool: Shape[] = SHAPES): Shape {
+  const shape = pool[Math.floor(Math.random() * pool.length)];
   return { ...shape, cells: shape.cells.map(([r, c]) => [r, c] as [number, number]), color: shape.color };
 }
 function fits(board: Board, shape: Shape, row: number, col: number): boolean {
@@ -97,13 +97,15 @@ function hasAnyFit(board: Board, shape: Shape): boolean {
   for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (fits(board, shape, r, c)) return true;
   return false;
 }
-function makeBatch(board: Board): Shape[] {
-  let batch = [randomShape(), randomShape(), randomShape()];
+function makeBatch(board: Board, difficulty = 100): Shape[] {
+  const maxCells = difficulty <= 20 ? 3 : difficulty <= 40 ? 4 : difficulty <= 60 ? 5 : 6;
+  const pool = SHAPES.filter((shape) => shape.cells.length <= maxCells);
+  let batch = [randomShape(pool), randomShape(pool), randomShape(pool)];
   for (let attempt = 0; attempt < 40 && !batch.some((shape) => hasAnyFit(board, shape)); attempt++) {
-    batch = [randomShape(), randomShape(), randomShape()];
+    batch = [randomShape(pool), randomShape(pool), randomShape(pool)];
   }
   if (!batch.some((shape) => hasAnyFit(board, shape))) {
-    const fitting = SHAPES.filter((shape) => hasAnyFit(board, shape));
+    const fitting = pool.filter((shape) => hasAnyFit(board, shape));
     if (fitting.length) batch[0] = { ...fitting[Math.floor(Math.random() * fitting.length)] };
   }
   return batch;
@@ -230,7 +232,7 @@ export const BlockPuzzleGame: React.FC = () => {
     setMode(nextMode);
     setLevelNumber(nextLevel);
     setBoard(fresh);
-    const firstBatch = makeBatch(fresh);
+    const firstBatch = makeBatch(fresh, nextMode === 'campaign' ? nextLevel : 100);
     setPieces(firstBatch);
     setSelected(null);
     setHoverCell(null);
@@ -310,7 +312,7 @@ export const BlockPuzzleGame: React.FC = () => {
       return;
     }
     if (remaining.length === 0) {
-      const nextBatch = makeBatch(cleared.board);
+      const nextBatch = makeBatch(cleared.board, mode === 'campaign' ? levelNumber : 100);
       const isOver = !nextBatch.some((p) => hasAnyFit(cleared.board, p));
       setPieces(nextBatch);
       if (isOver) setGameOver(true);
@@ -475,7 +477,7 @@ export const BlockPuzzleGame: React.FC = () => {
       <button onClick={() => setScreen('home')} className="mb-5 flex items-center gap-2 text-sm text-slate-400"><ChevronLeft className="w-4 h-4"/> Voltar</button>
       <h2 className="text-2xl font-black">Sua evolução</h2><p className="mt-1 text-sm text-slate-400">Seus números ficam salvos neste aparelho.</p>
       <div className="mt-5 grid grid-cols-2 gap-3">
-        {[[ 'Recorde', best.toLocaleString('pt-BR'), Trophy ], ['Partidas iniciadas', gamesPlayed, Play], ['Linhas eliminadas', totalLines, Target], ['Combos realizados', totalCombos, Zap]].map(([label, value, Icon]: any) => <div key={label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4"><Icon className="mb-3 h-5 w-5 text-cyan-300"/><div className="text-2xl font-black">{value}</div><div className="mt-1 text-xs text-slate-500">{label}</div></div>)}
+        {[[ 'Recorde', best.toLocaleString('pt-BR'), Trophy ], ['Partidas iniciadas', gamesPlayed, Play], ['Linhas eliminadas', totalLines, Target], ['Combos realizados', totalCombos, Zap], ['Moedas', coins, Sparkles]].map(([label, value, Icon]: any) => <div key={label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4"><Icon className="mb-3 h-5 w-5 text-cyan-300"/><div className="text-2xl font-black">{value}</div><div className="mt-1 text-xs text-slate-500">{label}</div></div>)}
       </div>
       <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-4"><div className="text-sm font-bold">Aventura desbloqueada</div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-cyan-300" style={{ width: `${unlocked}%` }}/></div><div className="mt-2 text-xs text-slate-400">{unlocked} de 100 fases liberadas</div></div>
     </div>
