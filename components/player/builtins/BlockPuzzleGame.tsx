@@ -94,6 +94,25 @@ function clearCompleted(board: Board): { board: Board; rows: number; cols: numbe
   fullCols.forEach((c) => next.forEach((row) => { row[c] = 0; }));
   return { board: next, rows: fullRows.length, cols: fullCols.length };
 }
+function playFeedback(enabled: boolean, cleared: boolean) {
+  if (!enabled || typeof window === 'undefined') return;
+  try {
+    const context = new window.AudioContext();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(cleared ? 620 : 390, context.currentTime);
+    if (cleared) oscillator.frequency.exponentialRampToValueAtTime(880, context.currentTime + 0.11);
+    gain.gain.setValueAtTime(0.045, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.14);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.15);
+    oscillator.onended = () => { void context.close(); };
+  } catch { /* áudio opcional */ }
+}
+
 function readSave() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -121,7 +140,7 @@ export const BlockPuzzleGame: React.FC = () => {
   const [totalLines, setTotalLines] = useState(Number(saved.totalLines || 0));
   const [totalCombos, setTotalCombos] = useState(Number(saved.totalCombos || 0));
   const [placedBlocks, setPlacedBlocks] = useState(0);
-  const [history, setHistory] = useState<{ board: Board; pieces: Shape[]; score: number; lines: number; combo: number; placedBlocks: number }[]>([]);
+  const [history, setHistory] = useState<{ board: Board; pieces: Shape[]; score: number; lines: number; combo: number; placedBlocks: number; totalLines: number; totalCombos: number; multiProgress: number }[]>([]);
   const [gameOver, setGameOver] = useState(false);
   const [levelComplete, setLevelComplete] = useState(false);
   const [lastClear, setLastClear] = useState('');
@@ -133,7 +152,7 @@ export const BlockPuzzleGame: React.FC = () => {
   const persist = useCallback((patch: Record<string, unknown> = {}) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        theme, soundOn, unlocked, best, gamesPlayed, totalLines, totalCombos, ...patch
+        ...readSave(), theme, soundOn, unlocked, best, gamesPlayed, totalLines, totalCombos, ...patch
       }));
     } catch { /* armazenamento local pode estar indisponível */ }
   }, [theme, soundOn, unlocked, best, gamesPlayed, totalLines, totalCombos]);
@@ -142,8 +161,8 @@ export const BlockPuzzleGame: React.FC = () => {
 
   const progress = level.mission === 'lines' ? lines
     : level.mission === 'score' ? score
-    : level.mission === 'combos' ? totalCombos - Number(saved.levelComboStart || 0)
-    : Number(saved.levelMultiProgress || 0);
+    : level.mission === 'combos' ? totalCombos - Number(readSave().levelComboStart || 0)
+    : Number(readSave().levelMultiProgress || 0);
 
   const startGame = (nextMode: Mode, nextLevel = 1) => {
     const fresh = emptyBoard();
@@ -187,7 +206,8 @@ export const BlockPuzzleGame: React.FC = () => {
       setNotice('Esse encaixe não cabe. Escolha outro espaço.');
       return;
     }
-    const snapshot = { board: board.map((r) => [...r]), pieces: [...pieces], score, lines, combo, placedBlocks };
+    const multiBefore = Number(readSave().levelMultiProgress || 0);
+    const snapshot = { board: board.map((r) => [...r]), pieces: [...pieces], score, lines, combo, placedBlocks, totalLines, totalCombos, multiProgress: multiBefore };
     setHistory((h) => [...h.slice(-19), snapshot]);
     const next = board.map((r) => [...r]);
     shape.cells.forEach(([r, c]) => { next[row + r][col + c] = shape.color; });
@@ -198,8 +218,8 @@ export const BlockPuzzleGame: React.FC = () => {
     const nextScore = score + earned;
     const nextLines = lines + clearedCount;
     const nextTotalCombos = totalCombos + (clearedCount > 0 ? 1 : 0);
-    const multiBefore = Number(readSave().levelMultiProgress || 0);
     const nextMulti = multiBefore + (clearedCount >= 2 ? 1 : 0);
+    playFeedback(soundOn, clearedCount > 0);
     const remaining = pieces.filter((_, i) => i !== pieceIndex);
     setBoard(cleared.board);
     setScore(nextScore);
@@ -223,7 +243,9 @@ export const BlockPuzzleGame: React.FC = () => {
       return;
     }
     if (remaining.length === 0) {
-      setPieces(makeBatch(cleared.board));
+      const nextBatch = makeBatch(cleared.board);
+      setPieces(nextBatch);
+      if (!nextBatch.some((p) => hasAnyFit(cleared.board, p))) setGameOver(true);
     } else {
       setPieces(remaining);
       if (!remaining.some((p) => hasAnyFit(cleared.board, p))) setGameOver(true);
@@ -239,6 +261,9 @@ export const BlockPuzzleGame: React.FC = () => {
     setLines(previous.lines);
     setCombo(previous.combo);
     setPlacedBlocks(previous.placedBlocks);
+    setTotalLines(previous.totalLines);
+    setTotalCombos(previous.totalCombos);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readSave(), levelMultiProgress: previous.multiProgress })); } catch { /* noop */ }
     setHistory((h) => h.slice(0, -1));
     setGameOver(false);
     setLevelComplete(false);
@@ -374,7 +399,7 @@ export const BlockPuzzleGame: React.FC = () => {
 
       <div className="rounded-[22px] border border-slate-700/80 p-2.5 shadow-2xl" style={{ background: palette.board }}>
         <div className="grid grid-cols-8 gap-[4px] sm:gap-[5px]">
-          {boardCells.map(({ value, r, c, preview, validPreview }) => <button key={`${r}-${c}`} onMouseEnter={() => setHoverCell([r, c])} onMouseLeave={() => setHoverCell(null)} onClick={() => selected !== null && place(selected, r, c)} className="aspect-square min-w-0 rounded-[4px] sm:rounded-[6px] transition-colors duration-100" style={{ background: value ? palette.colors[value - 1] : preview ? validPreview ? palette.accent : '#fb7185' : palette.empty, boxShadow: value || (preview && validPreview) ? 'inset 0 1px 0 #ffffff55, 0 2px 5px #0005' : 'inset 0 1px 2px #0003', outline: preview && !validPreview ? '1px solid #fb7185' : 'none' }} aria-label={`Linha ${r + 1}, coluna ${c + 1}`}/>)}
+          {boardCells.map(({ value, r, c, preview, validPreview }) => <button key={`${r}-${c}`} onMouseEnter={() => setHoverCell([r, c])} onMouseLeave={() => setHoverCell(null)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const index = Number(e.dataTransfer.getData('text/plain')); if (Number.isInteger(index)) place(index, r, c); }} onClick={() => selected !== null && place(selected, r, c)} className="aspect-square min-w-0 rounded-[4px] sm:rounded-[6px] transition-colors duration-100" style={{ background: value ? palette.colors[value - 1] : preview ? validPreview ? palette.accent : '#fb7185' : palette.empty, boxShadow: value || (preview && validPreview) ? 'inset 0 1px 0 #ffffff55, 0 2px 5px #0005' : 'inset 0 1px 2px #0003', outline: preview && !validPreview ? '1px solid #fb7185' : 'none' }} aria-label={`Linha ${r + 1}, coluna ${c + 1}`}/>)}
         </div>
       </div>
 
