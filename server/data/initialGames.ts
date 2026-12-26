@@ -386,7 +386,7 @@ export const INITIAL_GAMES: DecixGame[] = [
     },
     instructions: 'Arraste os blocos da base para a grade 10x10. Linhas e colunas completas são eliminadas.',
     controls: ['Arraste os blocos para a grade']
-  }
+  },
   {
     id: 'decix-block-haven',
     slug: 'block-haven',
