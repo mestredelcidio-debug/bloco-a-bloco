@@ -455,11 +455,13 @@ export const BlockPuzzleGame: React.FC = () => {
   if (screen === 'themes') return (
     <div className="w-full max-w-xl mx-auto p-4 text-slate-100">
       <button onClick={() => setScreen('home')} className="mb-5 flex items-center gap-2 text-sm text-slate-400"><ChevronLeft className="w-4 h-4"/> Voltar</button>
-      <h2 className="text-2xl font-black">Sua aparência</h2><p className="mt-1 text-sm text-slate-400">Escolha e mantenha seu tema favorito.</p>
+      <h2 className="text-2xl font-black">Sua aparência</h2><p className="mt-1 text-sm text-slate-400">Escolha e mantenha seu tema favorito. Você tem <span className="font-bold text-amber-200">{coins} moedas</span>.</p>
       <div className="mt-5 grid grid-cols-2 gap-3">
         {(Object.keys(THEMES) as ThemeName[]).map((key) => {
           const t = THEMES[key];
-          return <button key={key} onClick={() => setTheme(key)} className={`rounded-2xl border p-3 text-left ${theme === key ? 'border-cyan-300 ring-2 ring-cyan-300/20' : 'border-slate-700'}`}>
+          const owned = unlockedThemes.includes(key);
+          const cost = THEME_COSTS[key] || 0;
+          return <button key={key} disabled={!owned && coins < cost} onClick={() => buyTheme(key)} className={`rounded-2xl border p-3 text-left disabled:opacity-50 ${theme === key ? 'border-cyan-300 ring-2 ring-cyan-300/20' : 'border-slate-700'}`}>
             <div className="grid grid-cols-4 gap-1 rounded-xl p-2" style={{ background: t.board }}>{t.colors.slice(0, 4).map((color, i) => <span key={i} className="aspect-square rounded-md" style={{ background: color }}/>)}</div>
             <div className="mt-2 flex items-center justify-between text-sm font-bold">{t.label}{owned && theme === key ? <CheckCircle2 className="h-4 w-4 text-cyan-300"/> : !owned ? <span className="text-[10px] text-amber-200">{cost} moedas</span> : null}</div>
           </button>;
