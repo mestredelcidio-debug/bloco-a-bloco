@@ -10,6 +10,7 @@ import { CrosswordGame } from './builtins/CrosswordGame.js';
 import { SudokuGame } from './builtins/SudokuGame.js';
 import { MemoryNeuralGame } from './builtins/MemoryNeuralGame.js';
 import { Logic2048Game } from './builtins/Logic2048Game.js';
+import { BlockPuzzleGame } from './builtins/BlockPuzzleGame.js';
 import { AdGame } from '../ads/AdGame.js';
 
 interface GamePlayerProps {
@@ -147,6 +148,7 @@ export const GamePlayer: React.FC<GamePlayerProps> = ({ game, onBackToCatalog })
               {game.gameUrl === 'builtin:sudoku' && <SudokuGame />}
               {game.gameUrl === 'builtin:memory' && <MemoryNeuralGame />}
               {game.gameUrl === 'builtin:2048' && <Logic2048Game />}
+              {game.gameUrl === 'builtin:block-puzzle' && <BlockPuzzleGame />}
             </div>
           ) : (
             <iframe
@@ -230,7 +232,7 @@ export const GamePlayer: React.FC<GamePlayerProps> = ({ game, onBackToCatalog })
       </div>
 
       {/* Publicidade integrada do jogo */}
-      <AdGame gameId={game.id} />
+      {game.gameUrl !== 'builtin:block-puzzle' && <AdGame gameId={game.id} />}
     </div>
   );
 };
