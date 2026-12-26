@@ -1,6 +1,5 @@
 {
-  "name": "DECIX GAMES",
-  "description": "Portal profissional de jogos HTML5 com foco em raciocínio, lógica, quebra-cabeças e inteligência.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "name": "Block Haven",
+  "description": "Jogo de quebra-cabeça de blocos: encaixe peças, complete linhas e supere seus recordes.",
+  "requestFramePermissions": []
 }

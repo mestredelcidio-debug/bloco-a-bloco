@@ -1,20 +1,11 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Block Haven
 
-# Run and deploy your AI Studio app
+Jogo de quebra-cabeça de blocos, com tabuleiros, peças de diferentes formatos, pontuação, recordes e efeitos sonoros opcionais.
 
-This contains everything you need to run your app locally.
+## Executar
 
-View your app in AI Studio: https://ai.studio/apps/0fc29df7-315d-45ee-aa0a-addc4dddeea5
+1. Instale as dependências: `npm install`
+2. Inicie o ambiente: `npm run dev`
+3. Gere a versão de produção: `npm run build`
 
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+O jogo é executado diretamente no navegador e salva os recordes localmente no dispositivo.
