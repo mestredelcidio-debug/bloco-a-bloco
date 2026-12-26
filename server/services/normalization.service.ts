@@ -47,7 +47,7 @@ export function normalizeGamePixItem(item: Record<string, unknown>): DecixGame {
     item.thumb ||
     item.cover ||
     item.banner ||
-    '/src/assets/images/decix_hero_showcase_1791322352592.jpg'
+    '/assets/images/decix_hero_showcase_1791322352592.jpg'
   );
 
   // Game URL handling

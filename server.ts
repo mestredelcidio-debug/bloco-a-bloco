@@ -66,6 +66,13 @@ app.get('/api/stats', (req: Request, res: Response) => {
   }
 });
 
+// GET /api/gamepix (Desativado: apenas o jogo de blocos local está ativo)
+app.get('/api/gamepix', (req: Request, res: Response) => {
+  const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+  const limit = Math.min(120, Math.max(12, parseInt(String(req.query.limit || '120'), 10) || 120));
+  res.json({ games: [], total: 0, page, limit, hasMore: false });
+});
+
 // Health check
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({

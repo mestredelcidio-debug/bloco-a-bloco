@@ -41,42 +41,15 @@ function setStorageItem<T>(key: string, value: T): void {
 /**
  * Retorna todos os jogos unificados (iniciais + customizados do admin + contagem de jogadas + overrides de destaque)
  */
-let remoteGamePixGames: DecixGame[] = [];
-let gamePixLoadPromise: Promise<void> | null = null;
-
 async function loadGamePixGames(): Promise<void> {
-  if (gamePixLoadPromise) return gamePixLoadPromise;
-
-  gamePixLoadPromise = (async () => {
-    try {
-      const response = await fetch('/api/gamepix?page=1&limit=120', {
-        headers: { Accept: 'application/json' }
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = await response.json() as { games?: DecixGame[] };
-      if (Array.isArray(payload.games)) {
-        remoteGamePixGames = payload.games.filter((g) => g && g.id && g.gameUrl);
-      }
-    } catch (error) {
-      console.warn('[DECIX GamePix] Não foi possível carregar o catálogo remoto. Usando catálogo local.', error);
-      remoteGamePixGames = [];
-    }
-  })();
-
-  return gamePixLoadPromise;
+  return;
 }
 
 function getAllMergedGames(): DecixGame[] {
-  const customGames = getStorageItem<DecixGame[]>(STORAGE_KEYS.CUSTOM_GAMES, []);
   const featuredOverrides = getStorageItem<Record<string, boolean>>(STORAGE_KEYS.FEATURED_OVERRIDES, {});
   const playCounts = getStorageItem<Record<string, number>>(STORAGE_KEYS.PLAY_COUNTS, {});
 
-  const remoteById = new Map(remoteGamePixGames.map((game) => [game.id, game]));
-  const localBaseGames = [...INITIAL_GAMES, ...customGames];
-  const localIds = new Set(localBaseGames.map((game) => game.id));
-  const baseGames = [...localBaseGames, ...remoteGamePixGames.filter((game) => !localIds.has(game.id))];
-
-  return baseGames.map((game) => {
+  return INITIAL_GAMES.map((game) => {
     const overrideFeatured = featuredOverrides[game.id];
     const extraPlays = playCounts[game.id] || 0;
 
@@ -264,58 +237,14 @@ export const api = {
     return [
       {
         slug: 'raciocinio',
-        categoryName: 'Raciocínio & Inteligência',
-        campaignTitle: 'Treine Sua Mente Diariamente',
-        tagline: 'Desafios cognitivos projetados para estimular o raciocínio rápido',
+        categoryName: 'Raciocínio & Blocos',
+        campaignTitle: 'Blocos Lógicos',
+        tagline: 'Encaixe peças na grade e complete linhas e colunas para fazer combos',
         badgeText: 'Foco Principal',
-        description: 'Enigmas, quebra-cabeças e testes de agilidade mental para exercitar o cérebro.',
+        description: 'Desafio de encaixe de blocos nos modos 8×8 e 10×10.',
         priority: 1,
         active: true,
         accentColor: '#06b6d4'
-      },
-      {
-        slug: 'palavras',
-        categoryName: 'Palavras & Vocabulário',
-        campaignTitle: 'Desafios de Letras e Palavras Cruzadas',
-        tagline: 'Caça-palavras, anagramas e palavras cruzadas inteligentes',
-        badgeText: 'Mais Buscados',
-        description: 'Expanda seu vocabulário resolvendo grades de palavras e jogos de letras diários.',
-        priority: 2,
-        active: true,
-        accentColor: '#3b82f6'
-      },
-      {
-        slug: 'logica',
-        categoryName: 'Lógica & Dedução',
-        campaignTitle: 'Padrões, Números e Sudoku',
-        tagline: 'Desvende sequências numéricas e problemas de dedução',
-        badgeText: 'Alta Concentração',
-        description: 'Jogos matemáticos e sudokus calibrados para raciocínio analítico.',
-        priority: 3,
-        active: true,
-        accentColor: '#0284c7'
-      },
-      {
-        slug: 'quebra-cabeca',
-        categoryName: 'Quebra-Cabeça & Puzzles',
-        campaignTitle: 'Encaixes e Desafios Espaciais',
-        tagline: 'Tangrams, blocos deslizantes e quebra-cabeças visuais',
-        badgeText: 'Visual & Espacial',
-        description: 'Exercite sua percepção geométrica com blocos e encaixes instigantes.',
-        priority: 4,
-        active: true,
-        accentColor: '#6366f1'
-      },
-      {
-        slug: 'tabuleiro',
-        categoryName: 'Tabuleiro & Estratégia Tática',
-        campaignTitle: 'Grandes Clássicos da Mente',
-        tagline: 'Xadrez, damas e estratégia para planejar jogadas',
-        badgeText: 'Clássicos',
-        description: 'Aperfeiçoe suas táticas e previsão de lances em partidas rápidas.',
-        priority: 5,
-        active: true,
-        accentColor: '#8b5cf6'
       }
     ];
   },

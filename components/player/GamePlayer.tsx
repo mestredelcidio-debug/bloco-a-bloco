@@ -6,10 +6,6 @@ import { useFavorites } from '../../hooks/useFavorites.js';
 import { useHistory } from '../../hooks/useHistory.js';
 import { analytics } from '../../services/analytics.js';
 import { api } from '../../services/api.js';
-import { CrosswordGame } from './builtins/CrosswordGame.js';
-import { SudokuGame } from './builtins/SudokuGame.js';
-import { MemoryNeuralGame } from './builtins/MemoryNeuralGame.js';
-import { Logic2048Game } from './builtins/Logic2048Game.js';
 import { BlockPuzzleGame } from './builtins/BlockPuzzleGame.js';
 import { AdGame } from '../ads/AdGame.js';
 
@@ -144,11 +140,7 @@ export const GamePlayer: React.FC<GamePlayerProps> = ({ game, onBackToCatalog })
         <div className="w-full h-full flex items-center justify-center bg-gray-950">
           {game.embedType === 'internal' ? (
             <div className="w-full h-full overflow-y-auto flex items-center justify-center p-2">
-              {game.gameUrl === 'builtin:crossword' && <CrosswordGame />}
-              {game.gameUrl === 'builtin:sudoku' && <SudokuGame />}
-              {game.gameUrl === 'builtin:memory' && <MemoryNeuralGame />}
-              {game.gameUrl === 'builtin:2048' && <Logic2048Game />}
-              {game.gameUrl === 'builtin:block-puzzle' && <BlockPuzzleGame />}
+              {game.gameUrl === 'builtin:blocks' && <BlockPuzzleGame />}
             </div>
           ) : (
             <iframe
@@ -232,7 +224,7 @@ export const GamePlayer: React.FC<GamePlayerProps> = ({ game, onBackToCatalog })
       </div>
 
       {/* Publicidade integrada do jogo */}
-      {game.gameUrl !== 'builtin:block-puzzle' && <AdGame gameId={game.id} />}
+      <AdGame gameId={game.id} />
     </div>
   );
 };
