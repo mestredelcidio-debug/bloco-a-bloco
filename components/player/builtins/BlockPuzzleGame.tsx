@@ -206,7 +206,7 @@ export const BlockPuzzleGame: React.FC = () => {
 
   const progress = level.mission === 'lines' ? lines
     : level.mission === 'score' ? score
-    : level.mission === 'combos' ? totalCombos - Number(readSave().levelComboStart || 0)
+    : level.mission === 'combos' ? combo
     : Number(readSave().levelMultiProgress || 0);
 
   const startGame = (nextMode: Mode, nextLevel = 1) => {
@@ -238,11 +238,11 @@ export const BlockPuzzleGame: React.FC = () => {
     setGamesPlayed((v) => v + 1);
   };
 
-  const missionProgress = (nextScore: number, nextLines: number, nextComboTotal: number, multiProgress: number) => {
+  const missionProgress = (nextScore: number, nextLines: number, nextCombo: number, multiProgress: number) => {
     if (mode !== 'campaign' && mode !== 'daily') return false;
     if (level.mission === 'lines') return nextLines >= level.target;
     if (level.mission === 'score') return nextScore >= level.target;
-    if (level.mission === 'combos') return nextComboTotal - Number(readSave().levelComboStart || 0) >= level.target;
+    if (level.mission === 'combos') return nextCombo >= level.target;
     return multiProgress >= level.target;
   };
 
@@ -284,7 +284,7 @@ export const BlockPuzzleGame: React.FC = () => {
     } catch { /* noop */ }
     if (nextScore > best) setBest(nextScore);
 
-    if (missionProgress(nextScore, nextLines, nextTotalCombos, nextMulti)) {
+    if (missionProgress(nextScore, nextLines, nextCombo, nextMulti)) {
       setLevelComplete(true);
       if (mode === 'campaign') setUnlocked((v) => Math.max(v, Math.min(100, levelNumber + 1)));
       saveActiveGame({ mode, levelNumber, board: cleared.board, pieces: remaining, score: nextScore, lines: nextLines, combo: nextCombo, placedBlocks: placedBlocks + shape.cells.length, gameOver: false, levelComplete: true });
