@@ -480,6 +480,18 @@ export const BlockPuzzleGame: React.FC = () => {
         {[[ 'Recorde', best.toLocaleString('pt-BR'), Trophy ], ['Partidas iniciadas', gamesPlayed, Play], ['Linhas eliminadas', totalLines, Target], ['Combos realizados', totalCombos, Zap], ['Moedas', coins, Sparkles]].map(([label, value, Icon]: any) => <div key={label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4"><Icon className="mb-3 h-5 w-5 text-cyan-300"/><div className="text-2xl font-black">{value}</div><div className="mt-1 text-xs text-slate-500">{label}</div></div>)}
       </div>
       <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-4"><div className="text-sm font-bold">Aventura desbloqueada</div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-cyan-300" style={{ width: `${unlocked}%` }}/></div><div className="mt-2 text-xs text-slate-400">{unlocked} de 100 fases liberadas</div></div>
+      <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+        <div className="mb-3 text-sm font-bold">Conquistas</div>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            ['Primeira linha', 'Elimine sua primeira linha ou coluna.', totalLines >= 1],
+            ['Sequência', 'Consiga cinco eliminações em sequência.', totalCombos >= 5],
+            ['Persistência', 'Inicie dez partidas.', gamesPlayed >= 10],
+            ['Colecionador', 'Desbloqueie seis temas.', unlockedThemes.length >= 6],
+            ['Mestre dos blocos', 'Libere as 100 fases.', unlocked >= 100]
+          ].map(([name, description, done]: any) => <div key={name} className={`rounded-xl border p-3 ${done ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-slate-800 bg-slate-950/40'}`}><div className="flex items-center gap-2 text-xs font-bold">{done ? <CheckCircle2 className="h-4 w-4 text-emerald-300"/> : <Lock className="h-4 w-4 text-slate-600"/>}{name}</div><div className="mt-1 text-[10px] leading-relaxed text-slate-500">{description}</div></div>)}
+        </div>
+      </div>
     </div>
   );
 
