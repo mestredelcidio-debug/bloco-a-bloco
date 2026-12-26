@@ -386,5 +386,37 @@ export const INITIAL_GAMES: DecixGame[] = [
     },
     instructions: 'Arraste os blocos da base para a grade 10x10. Linhas e colunas completas são eliminadas.',
     controls: ['Arraste os blocos para a grade']
+  },
+  {
+    id: 'decix-block-haven',
+    slug: 'block-haven',
+    title: 'Block Haven — 100 Desafios',
+    description: 'Um jogo original de encaixe de blocos com campanha de 100 fases, modo clássico infinito, modo relaxamento, desafios progressivos, estatísticas pessoais, desfazer jogada e temas personalizáveis. Sem cronômetro obrigatório e com progresso salvo localmente.',
+    thumbnail: '/src/assets/images/decix_math_matrix_1791322387777.jpg',
+    bannerUrl: '/src/assets/images/decix_hero_showcase_1791322352592.jpg',
+    gameUrl: 'builtin:block-puzzle',
+    category: 'Quebra-Cabeça',
+    categorySlug: 'quebra-cabeca',
+    tags: ['block puzzle', 'blocos', 'encaixe', 'relaxante', 'estrategia', '100 fases', 'offline'],
+    width: 720,
+    height: 900,
+    orientation: 'portrait',
+    publisher: 'DECIX GAMES',
+    releaseDate: '2026-12-25',
+    isNew: true,
+    isFeatured: true,
+    popularity: 99,
+    playCount: 0,
+    provider: 'DECIX',
+    embedType: 'internal',
+    monetization: {
+      hasAds: false,
+      bannerSupported: false,
+      interstitialSupported: false,
+      rewardedSupported: false,
+      provider: 'DECIX'
+    },
+    instructions: 'Escolha uma peça e toque em uma posição livre do tabuleiro para encaixá-la. Complete linhas ou colunas para eliminá-las. Na aventura, cumpra a missão de cada fase; no clássico, busque seu recorde; no relaxamento, jogue no seu próprio ritmo.',
+    controls: ['Toque ou clique em uma peça e depois no tabuleiro', 'No computador, também é possível arrastar uma peça', 'Use Desfazer para reverter a última jogada']
   }
 ];
